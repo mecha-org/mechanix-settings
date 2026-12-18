@@ -42,19 +42,25 @@ class SettingIcons {
   static const String loader = 'assets/images/loader.png';
   static const String ellipse = 'assets/images/ellipse.png';
 
-  static const String car = 'assets/images/car.png';
   static const String comet = 'assets/images/comet.png';
   static const String devices = 'assets/images/devices.png';
   static const String monitor = 'assets/images/monitor.png';
   static const String headphone = 'assets/images/headphone.png';
   static const String speaker = 'assets/images/speaker.png';
+  static const String keyboard = 'assets/images/keyboard.png';
+  static const String mouse = 'assets/images/mouse.png';
+  static const String gamepad = 'assets/images/gamepad.png';
   static const String television = 'assets/images/television.png';
   static const String mobile = 'assets/images/mobile.png';
+  static const String pen = 'assets/images/pen.png';
+  static const String camera = 'assets/images/camera.png';
+  static const String printer = 'assets/images/printer.png';
   static const String edit = 'assets/images/edit.png';
   static const String cancel = 'assets/images/cancel.png';
   static const String caretDown = 'assets/images/caret_down.png';
   static const String caretUp = 'assets/images/caret_up.png';
   static const String manageNetwork = 'assets/images/manage_network.png';
   static const String copy = 'assets/images/copy.png';
+  static const String sunIcon = 'assets/images/sun.png';
   static const String micIcon = 'assets/images/mic.png';
 }

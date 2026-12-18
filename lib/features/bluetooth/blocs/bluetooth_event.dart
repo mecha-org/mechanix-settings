@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:mechanix_settings/features/bluetooth/data/models/bluetooth_adapter.dart';
 import 'package:mechanix_settings/features/bluetooth/data/models/bluetooth_device.dart';
 
 abstract class BluetoothEvent extends Equatable {
@@ -43,36 +44,6 @@ class DisconnectFromDeviceEvent extends BluetoothEvent {
 class ForgetDeviceEvent extends BluetoothEvent {
   final BluetoothDevice device;
   const ForgetDeviceEvent(this.device);
-
-  @override
-  List<Object?> get props => [device];
-}
-
-class ShowPairingInputEvent extends BluetoothEvent {
-  final BluetoothDevice device;
-  const ShowPairingInputEvent(this.device);
-
-  @override
-  List<Object?> get props => [device];
-}
-
-class ShowPairingCodeEvent extends BluetoothEvent {
-  final BluetoothDevice device;
-  const ShowPairingCodeEvent(this.device);
-
-  @override
-  List<Object?> get props => [device];
-}
-
-class CancelPairingEvent extends BluetoothEvent {
-  final BluetoothDevice device;
-
-  const CancelPairingEvent(this.device);
-}
-
-class CompletePairingEvent extends BluetoothEvent {
-  final BluetoothDevice device;
-  const CompletePairingEvent(this.device);
 
   @override
   List<Object?> get props => [device];
@@ -124,6 +95,30 @@ class BluetoothDiscoverableChanged extends BluetoothEvent {
 
   @override
   List<Object?> get props => [isDiscoverable];
+}
+
+class BluetoothLocalNameChanged extends BluetoothEvent {
+  final String name;
+  const BluetoothLocalNameChanged(this.name);
+
+  @override
+  List<Object?> get props => [name];
+}
+
+class SelectBluetoothAdapter extends BluetoothEvent {
+  final String address;
+  const SelectBluetoothAdapter(this.address);
+
+  @override
+  List<Object?> get props => [address];
+}
+
+class BluetoothAdaptersUpdated extends BluetoothEvent {
+  final List<BluetoothAdapter> adapters;
+  const BluetoothAdaptersUpdated(this.adapters);
+
+  @override
+  List<Object?> get props => [adapters];
 }
 
 class StopBluetoothDiscovery extends BluetoothEvent {

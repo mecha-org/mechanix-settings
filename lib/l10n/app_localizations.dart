@@ -778,6 +778,30 @@ abstract class AppLocalizations {
   /// **'Forget Device'**
   String get forgetDevice;
 
+  /// Title of the confirmation shown before forgetting a Bluetooth device
+  ///
+  /// In en, this message translates to:
+  /// **'Forget “{name}”?'**
+  String forgetDevicePrompt(String name);
+
+  /// No description provided for @forgetDeviceDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This device will be removed from your saved Bluetooth devices.'**
+  String get forgetDeviceDescription;
+
+  /// Title shown when connecting fails because the other device no longer has the pairing
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” forgot this pairing'**
+  String bluetoothPairingLostPrompt(String name);
+
+  /// No description provided for @bluetoothPairingLostDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'To connect again, forget it here too, then pair the two devices again.'**
+  String get bluetoothPairingLostDescription;
+
   /// No description provided for @connectionRequest.
   ///
   /// In en, this message translates to:
@@ -880,12 +904,6 @@ abstract class AppLocalizations {
   /// **'Unknown'**
   String get unknownType;
 
-  /// No description provided for @car.
-  ///
-  /// In en, this message translates to:
-  /// **'Car'**
-  String get car;
-
   /// No description provided for @headphones.
   ///
   /// In en, this message translates to:
@@ -903,6 +921,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TV'**
   String get tv;
+
+  /// No description provided for @keyboardType.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard'**
+  String get keyboardType;
+
+  /// No description provided for @mouseType.
+  ///
+  /// In en, this message translates to:
+  /// **'Mouse'**
+  String get mouseType;
+
+  /// No description provided for @gamepadType.
+  ///
+  /// In en, this message translates to:
+  /// **'Gamepad'**
+  String get gamepadType;
+
+  /// No description provided for @penType.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen'**
+  String get penType;
+
+  /// No description provided for @cameraType.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get cameraType;
+
+  /// No description provided for @printerType.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer'**
+  String get printerType;
+
+  /// No description provided for @macAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'MAC address'**
+  String get macAddress;
 
   /// No description provided for @cancel.
   ///
@@ -999,6 +1059,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to pair with {deviceName}'**
   String bluetoothPairingFailedWithName(String deviceName);
+
+  /// No description provided for @bluetoothDisconnectFailedWithName.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to disconnect from {deviceName}'**
+  String bluetoothDisconnectFailedWithName(String deviceName);
+
+  /// No description provided for @bluetoothForgetFailedWithName.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to forget {deviceName}'**
+  String bluetoothForgetFailedWithName(String deviceName);
+
+  /// No description provided for @bluetoothTurnOnFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to turn on Bluetooth'**
+  String get bluetoothTurnOnFailed;
+
+  /// No description provided for @bluetoothTurnOffFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to turn off Bluetooth'**
+  String get bluetoothTurnOffFailed;
+
+  /// No description provided for @bluetoothVisibilityFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to change Bluetooth visibility'**
+  String get bluetoothVisibilityFailed;
+
+  /// No description provided for @bluetoothRenameFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to rename this device'**
+  String get bluetoothRenameFailed;
+
+  /// No description provided for @bluetoothAdapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapter'**
+  String get bluetoothAdapter;
+
+  /// No description provided for @bluetoothAdapterSwitchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to switch Bluetooth adapter'**
+  String get bluetoothAdapterSwitchFailed;
+
+  /// No description provided for @bluetoothAdapterBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for {deviceName} to finish connecting'**
+  String bluetoothAdapterBusy(String deviceName);
+
+  /// No description provided for @bluetoothSendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send via Bluetooth'**
+  String get bluetoothSendTitle;
+
+  /// No description provided for @bluetoothSendChooseAdapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an adapter to send from'**
+  String get bluetoothSendChooseAdapter;
+
+  /// No description provided for @bluetoothSendChooseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a device to send {count, plural, =1{1 file} other{{count} files}} to'**
+  String bluetoothSendChooseDevice(int count);
+
+  /// No description provided for @bluetoothSendTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Bluetooth to send files'**
+  String get bluetoothSendTurnOn;
+
+  /// No description provided for @bluetoothSendNoFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no files to send'**
+  String get bluetoothSendNoFiles;
+
+  /// No description provided for @bluetoothSendingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending to {deviceName}'**
+  String bluetoothSendingTo(String deviceName);
+
+  /// No description provided for @bluetoothSendFileOf.
+  ///
+  /// In en, this message translates to:
+  /// **'File {current} of {total}'**
+  String bluetoothSendFileOf(int current, int total);
+
+  /// No description provided for @bluetoothSendSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent {sent} of {total} to {deviceName}'**
+  String bluetoothSendSent(int sent, int total, String deviceName);
+
+  /// No description provided for @bluetoothSendConnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t connect to {deviceName}'**
+  String bluetoothSendConnectFailed(String deviceName);
+
+  /// No description provided for @bluetoothSendServiceStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} wasn\'t sent: the Bluetooth service stopped'**
+  String bluetoothSendServiceStopped(String fileName);
+
+  /// No description provided for @bluetoothSendFileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} wasn\'t sent: it was declined or the connection was lost'**
+  String bluetoothSendFileFailed(String fileName);
+
+  /// No description provided for @done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get done;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
 
   /// No description provided for @deviceNameLimit.
   ///
@@ -1783,49 +1975,49 @@ abstract class AppLocalizations {
   /// No description provided for @autoBrightness.
   ///
   /// In en, this message translates to:
-  /// **'Auto brightness'**
+  /// **'Auto Brightness'**
   String get autoBrightness;
 
   /// No description provided for @screenOffTime.
   ///
   /// In en, this message translates to:
-  /// **'Screen off time'**
+  /// **'Screen Off Time'**
   String get screenOffTime;
 
   /// No description provided for @displaySettings.
   ///
   /// In en, this message translates to:
-  /// **'Settings / Display'**
+  /// **'Display'**
   String get displaySettings;
 
   /// No description provided for @screenOffTenSeconds.
   ///
   /// In en, this message translates to:
-  /// **'10 s'**
+  /// **'10 seconds'**
   String get screenOffTenSeconds;
 
   /// No description provided for @screenOffThirtySeconds.
   ///
   /// In en, this message translates to:
-  /// **'30 s'**
+  /// **'30 seconds'**
   String get screenOffThirtySeconds;
 
   /// No description provided for @screenOffOneMinute.
   ///
   /// In en, this message translates to:
-  /// **'1 m'**
+  /// **'1 minute'**
   String get screenOffOneMinute;
 
   /// No description provided for @screenOffTwoMinutes.
   ///
   /// In en, this message translates to:
-  /// **'2 m'**
+  /// **'2 minutes'**
   String get screenOffTwoMinutes;
 
   /// No description provided for @screenOffFiveMinutes.
   ///
   /// In en, this message translates to:
-  /// **'5 m'**
+  /// **'5 minutes'**
   String get screenOffFiveMinutes;
 
   /// No description provided for @screenOffNever.

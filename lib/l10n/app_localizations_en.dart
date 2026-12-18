@@ -376,6 +376,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forgetDevice => 'Forget Device';
 
   @override
+  String forgetDevicePrompt(String name) {
+    return 'Forget “$name”?';
+  }
+
+  @override
+  String get forgetDeviceDescription =>
+      'This device will be removed from your saved Bluetooth devices.';
+
+  @override
+  String bluetoothPairingLostPrompt(String name) {
+    return '“$name” forgot this pairing';
+  }
+
+  @override
+  String get bluetoothPairingLostDescription =>
+      'To connect again, forget it here too, then pair the two devices again.';
+
+  @override
   String get connectionRequest => 'Connection request';
 
   @override
@@ -432,9 +450,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unknownType => 'Unknown';
 
   @override
-  String get car => 'Car';
-
-  @override
   String get headphones => 'Headphones';
 
   @override
@@ -442,6 +457,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tv => 'TV';
+
+  @override
+  String get keyboardType => 'Keyboard';
+
+  @override
+  String get mouseType => 'Mouse';
+
+  @override
+  String get gamepadType => 'Gamepad';
+
+  @override
+  String get penType => 'Pen';
+
+  @override
+  String get cameraType => 'Camera';
+
+  @override
+  String get printerType => 'Printer';
+
+  @override
+  String get macAddress => 'MAC address';
 
   @override
   String get cancel => 'Cancel';
@@ -501,6 +537,100 @@ class AppLocalizationsEn extends AppLocalizations {
   String bluetoothPairingFailedWithName(String deviceName) {
     return 'Failed to pair with $deviceName';
   }
+
+  @override
+  String bluetoothDisconnectFailedWithName(String deviceName) {
+    return 'Failed to disconnect from $deviceName';
+  }
+
+  @override
+  String bluetoothForgetFailedWithName(String deviceName) {
+    return 'Failed to forget $deviceName';
+  }
+
+  @override
+  String get bluetoothTurnOnFailed => 'Failed to turn on Bluetooth';
+
+  @override
+  String get bluetoothTurnOffFailed => 'Failed to turn off Bluetooth';
+
+  @override
+  String get bluetoothVisibilityFailed =>
+      'Failed to change Bluetooth visibility';
+
+  @override
+  String get bluetoothRenameFailed => 'Failed to rename this device';
+
+  @override
+  String get bluetoothAdapter => 'Adapter';
+
+  @override
+  String get bluetoothAdapterSwitchFailed =>
+      'Failed to switch Bluetooth adapter';
+
+  @override
+  String bluetoothAdapterBusy(String deviceName) {
+    return 'Wait for $deviceName to finish connecting';
+  }
+
+  @override
+  String get bluetoothSendTitle => 'Send via Bluetooth';
+
+  @override
+  String get bluetoothSendChooseAdapter => 'Choose an adapter to send from';
+
+  @override
+  String bluetoothSendChooseDevice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return 'Choose a device to send $_temp0 to';
+  }
+
+  @override
+  String get bluetoothSendTurnOn => 'Turn on Bluetooth to send files';
+
+  @override
+  String get bluetoothSendNoFiles => 'There are no files to send';
+
+  @override
+  String bluetoothSendingTo(String deviceName) {
+    return 'Sending to $deviceName';
+  }
+
+  @override
+  String bluetoothSendFileOf(int current, int total) {
+    return 'File $current of $total';
+  }
+
+  @override
+  String bluetoothSendSent(int sent, int total, String deviceName) {
+    return 'Sent $sent of $total to $deviceName';
+  }
+
+  @override
+  String bluetoothSendConnectFailed(String deviceName) {
+    return 'Couldn\'t connect to $deviceName';
+  }
+
+  @override
+  String bluetoothSendServiceStopped(String fileName) {
+    return '$fileName wasn\'t sent: the Bluetooth service stopped';
+  }
+
+  @override
+  String bluetoothSendFileFailed(String fileName) {
+    return '$fileName wasn\'t sent: it was declined or the connection was lost';
+  }
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get retry => 'Retry';
 
   @override
   String get deviceNameLimit => 'Device name cannot exceed 30 characters';
@@ -920,28 +1050,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brightness => 'Brightness';
 
   @override
-  String get autoBrightness => 'Auto brightness';
+  String get autoBrightness => 'Auto Brightness';
 
   @override
-  String get screenOffTime => 'Screen off time';
+  String get screenOffTime => 'Screen Off Time';
 
   @override
-  String get displaySettings => 'Settings / Display';
+  String get displaySettings => 'Display';
 
   @override
-  String get screenOffTenSeconds => '10 s';
+  String get screenOffTenSeconds => '10 seconds';
 
   @override
-  String get screenOffThirtySeconds => '30 s';
+  String get screenOffThirtySeconds => '30 seconds';
 
   @override
-  String get screenOffOneMinute => '1 m';
+  String get screenOffOneMinute => '1 minute';
 
   @override
-  String get screenOffTwoMinutes => '2 m';
+  String get screenOffTwoMinutes => '2 minutes';
 
   @override
-  String get screenOffFiveMinutes => '5 m';
+  String get screenOffFiveMinutes => '5 minutes';
 
   @override
   String get screenOffNever => 'Never';

@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:widgets/widgets.dart';
@@ -9,6 +13,7 @@ import 'package:mechanix_settings/features/bluetooth/presentation/screens/about_
 import 'package:mechanix_settings/features/bluetooth/presentation/screens/bluetooth_device_detail.dart';
 import 'package:mechanix_settings/features/bluetooth/presentation/widgets/bluetooth/bluetooth_body.dart';
 import 'package:mechanix_settings/features/bluetooth/presentation/widgets/bluetooth_connected_device_tile.dart';
+import 'package:mechanix_settings/l10n/app_localizations.dart';
 import '../helpers/bluetooth_test_helpers.dart';
 
 void main() {
@@ -48,6 +53,69 @@ void main() {
       verify(
         () => mockBluetoothBloc.add(const ToggleBluetoothPower(true)),
       ).called(1);
+    });
+
+    testWidgets('disables the switch and hides the sections while loading', (
+      WidgetTester tester,
+    ) async {
+      when(() => mockBluetoothBloc.state).thenReturn(
+        const BluetoothState(
+          isLoading: true,
+          isBluetoothOn: true,
+          localDeviceName: 'cometd',
+        ),
+      );
+
+      await tester.pumpWidget(
+        createBluetoothTestWidget(
+          bluetoothBloc: mockBluetoothBloc,
+          child: const Scaffold(body: BluetoothBody()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final switchFinder = find.byType(MechanixSwitch);
+      expect(tester.widget<MechanixSwitch>(switchFinder).isEnabled, isFalse);
+      expect(find.byKey(const ValueKey('about_device_tile')), findsNothing);
+
+      await tester.tap(switchFinder);
+      await tester.pump();
+
+      verifyNever(() => mockBluetoothBloc.add(any()));
+    });
+
+    testWidgets('shows the loaded power state without sliding to it', (
+      WidgetTester tester,
+    ) async {
+      final states = StreamController<BluetoothState>();
+      whenListen(
+        mockBluetoothBloc,
+        states.stream,
+        initialState: const BluetoothState(isLoading: true),
+      );
+
+      await tester.pumpWidget(
+        createBluetoothTestWidget(
+          bluetoothBloc: mockBluetoothBloc,
+          child: const Scaffold(body: BluetoothBody()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final handle = find.byWidgetPredicate(
+        (widget) => widget is AnimatedPositioned && widget.width == 32.0,
+      );
+      double handleOffset() =>
+          tester.getTopLeft(handle).dx -
+          tester.getTopLeft(find.byType(MechanixSwitch)).dx;
+      final offOffset = handleOffset();
+
+      states.add(const BluetoothState(isBluetoothOn: true));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(handleOffset() - offOffset, equals(48.0));
+      await states.close();
     });
 
     testWidgets('renders bluetooth switch in ON state and toggles to OFF', (
@@ -100,6 +168,30 @@ void main() {
       expect(find.byType(BluetoothConnectedDeviceTile), findsNothing);
       expect(find.byKey(const ValueKey('my_devices')), findsNothing);
       expect(find.byKey(const ValueKey('other_devices')), findsNothing);
+    });
+
+    testWidgets('opens About Device when the device name is tapped', (
+      WidgetTester tester,
+    ) async {
+      when(() => mockBluetoothBloc.state).thenReturn(
+        const BluetoothState(
+          isBluetoothOn: true,
+          localDeviceName: 'Comet Device',
+        ),
+      );
+
+      await tester.pumpWidget(
+        createBluetoothTestWidget(
+          bluetoothBloc: mockBluetoothBloc,
+          child: const Scaffold(body: BluetoothBody()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Comet Device'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AboutDeviceScreen), findsOneWidget);
     });
 
     testWidgets(
@@ -191,6 +283,30 @@ void main() {
       expect(find.byType(BluetoothDeviceDetailScreen), findsOneWidget);
     });
 
+    testWidgets('tapping a connected device opens its details', (
+      WidgetTester tester,
+    ) async {
+      when(() => mockBluetoothBloc.state).thenReturn(
+        const BluetoothState(
+          isBluetoothOn: true,
+          pairedDevices: [tConnectedDevice],
+        ),
+      );
+
+      await tester.pumpWidget(
+        createBluetoothTestWidget(
+          bluetoothBloc: mockBluetoothBloc,
+          child: const Scaffold(body: BluetoothBody()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(tConnectedDevice.name));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BluetoothDeviceDetailScreen), findsOneWidget);
+    });
+
     testWidgets(
       'displays My Devices section, taps device to connect and settings to navigate',
       (WidgetTester tester) async {
@@ -243,6 +359,86 @@ void main() {
         expect(find.byType(BluetoothDeviceDetailScreen), findsOneWidget);
       },
     );
+
+    testWidgets('section headers show their title and device count', (
+      WidgetTester tester,
+    ) async {
+      when(() => mockBluetoothBloc.state).thenReturn(
+        BluetoothState(
+          isBluetoothOn: true,
+          pairedDevices: const [tPairedDevice],
+          discoveredDevices: [
+            tDiscoveredDevice,
+            tDiscoveredDevice.copyWith(macAddress: 'AA:BB:CC:DD:EE:01'),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        createBluetoothTestWidget(
+          bluetoothBloc: mockBluetoothBloc,
+          child: const Scaffold(body: BluetoothBody()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(BluetoothBody)),
+      )!;
+      final myDevices = find.byKey(const ValueKey('my_devices'));
+      final otherDevices = find.byKey(const ValueKey('other_devices'));
+
+      for (final (section, title, count) in [
+        (myDevices, l10n.myDevices, '[01]'),
+        (otherDevices, l10n.otherDevices, '[02]'),
+      ]) {
+        expect(
+          find.descendant(of: section, matching: find.text(title)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: section, matching: find.text(count)),
+          findsOneWidget,
+        );
+      }
+    });
+
+    testWidgets('shows connecting spinners from connectingDevices', (
+      WidgetTester tester,
+    ) async {
+      // The devices themselves are not marked as connecting: the spinner
+      // comes from the bloc's connectingDevices set.
+      when(() => mockBluetoothBloc.state).thenReturn(
+        BluetoothState(
+          isBluetoothOn: true,
+          pairedDevices: const [tPairedDevice],
+          discoveredDevices: const [tDiscoveredDevice],
+          connectingDevices: {
+            tPairedDevice.macAddress,
+            tDiscoveredDevice.macAddress,
+          },
+        ),
+      );
+
+      await tester.pumpWidget(
+        createBluetoothTestWidget(
+          bluetoothBloc: mockBluetoothBloc,
+          child: const Scaffold(body: BluetoothBody()),
+        ),
+      );
+      await tester.pump();
+
+      for (final device in [tPairedDevice, tDiscoveredDevice]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey(device.macAddress)),
+            matching: find.byType(CircularProgressIndicator),
+          ),
+          findsOneWidget,
+          reason: '${device.name} should show a spinner',
+        );
+      }
+    });
 
     testWidgets(
       'displays Other Devices with scanning indicator when isScanning is true',
@@ -370,6 +566,55 @@ void main() {
           const ConnectToDeviceEvent(tDiscoveredDevice),
         ),
       ).called(1);
+    });
+  });
+
+  // The page owns its bloc, so the bloc sits below the Navigator and the
+  // screens the page opens must be handed it.
+  group('Screens opened from the page', () {
+    Widget pageWithOwnBloc() {
+      return MechanixTheme(
+        builder: (context, mechanixTheme, _) => MaterialApp(
+          theme: mechanixTheme.dark,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: BlocProvider<BluetoothBloc>.value(
+            value: mockBluetoothBloc,
+            child: const Scaffold(body: BluetoothBody()),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('About device gets the page\'s bloc', (tester) async {
+      when(() => mockBluetoothBloc.state).thenReturn(
+        const BluetoothState(isBluetoothOn: true, localDeviceName: 'cometd'),
+      );
+
+      await tester.pumpWidget(pageWithOwnBloc());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('about_device_tile')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AboutDeviceScreen), findsOneWidget);
+    });
+
+    testWidgets('device details get the page\'s bloc', (tester) async {
+      when(() => mockBluetoothBloc.state).thenReturn(
+        const BluetoothState(
+          isBluetoothOn: true,
+          pairedDevices: [tConnectedDevice],
+        ),
+      );
+
+      await tester.pumpWidget(pageWithOwnBloc());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(tConnectedDevice.name));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BluetoothDeviceDetailScreen), findsOneWidget);
     });
   });
 }

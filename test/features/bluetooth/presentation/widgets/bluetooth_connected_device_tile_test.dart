@@ -37,20 +37,11 @@ void main() {
     testWidgets('renders correct icon for different device types', (
       WidgetTester tester,
     ) async {
-      const typesToTest = [
-        BluetoothDeviceType.mobile,
-        BluetoothDeviceType.speaker,
-        BluetoothDeviceType.computer,
-        BluetoothDeviceType.car,
-        BluetoothDeviceType.tv,
-        BluetoothDeviceType.headphones,
-        BluetoothDeviceType.unknown,
-      ];
+      const typesToTest = BluetoothDeviceType.values;
 
       for (final type in typesToTest) {
         final device = BluetoothDevice(
           name: '${type.name} Device',
-          deviceName: '${type.name} Device',
           type: type,
           isConnected: true,
         );
@@ -93,32 +84,6 @@ void main() {
       await tester.pump();
 
       expect(tapped, isTrue);
-    });
-
-    testWidgets('shows progress indicator and disables tap when connecting', (
-      WidgetTester tester,
-    ) async {
-      var tapped = false;
-      final connectingDevice = tConnectedDevice.copyWith(isConnecting: true);
-
-      await tester.pumpWidget(
-        createTestWidget(
-          child: BluetoothConnectedDeviceTile(
-            device: connectingDevice,
-            onTap: () {
-              tapped = true;
-            },
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-
-      await tester.tap(find.text(connectingDevice.name));
-      await tester.pump();
-
-      expect(tapped, isFalse);
     });
 
     testWidgets(
@@ -205,5 +170,63 @@ void main() {
       );
       expect(settingsButtonFinder, findsNothing);
     });
+
+    testWidgets('shows battery percentage when reported', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        createTestWidget(
+          child: BluetoothConnectedDeviceTile(
+            device: tConnectedDevice.copyWith(batteryPercentage: 72),
+            onTap: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('72%'), findsOneWidget);
+    });
+
+    testWidgets('hides battery percentage when not reported', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        createTestWidget(
+          child: BluetoothConnectedDeviceTile(
+            device: tConnectedDevice,
+            onTap: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('%'), findsNothing);
+    });
+
+    // A phone or laptop shows its own battery, and reports it to Bluetooth
+    // in coarse 20% steps, so it is not shown here.
+    for (final type in [
+      BluetoothDeviceType.mobile,
+      BluetoothDeviceType.computer,
+    ]) {
+      testWidgets('hides battery percentage for ${type.name} devices', (
+        WidgetTester tester,
+      ) async {
+        await tester.pumpWidget(
+          createTestWidget(
+            child: BluetoothConnectedDeviceTile(
+              device: tConnectedDevice.copyWith(
+                type: type,
+                batteryPercentage: 40,
+              ),
+              onTap: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('%'), findsNothing);
+      });
+    }
   });
 }

@@ -169,6 +169,71 @@ void main() {
       expect(find.text(expectedMsg), findsOneWidget);
     });
 
+    group('on pairingLost error', () {
+      Future<void> showPairingLost(WidgetTester tester) async {
+        const initial = BluetoothState(
+          isBluetoothOn: true,
+          pairedDevices: [tPairedDevice],
+        );
+        final withError = initial.copyWith(
+          error: BluetoothFailure(
+            type: BluetoothErrorType.pairingLost,
+            data: {
+              'deviceName': tPairedDevice.name,
+              'macAddress': tPairedDevice.macAddress,
+            },
+          ),
+        );
+        whenListen(
+          mockBluetoothBloc,
+          Stream.fromIterable([withError]),
+          initialState: initial,
+        );
+
+        await tester.pumpWidget(
+          createBluetoothTestWidget(
+            bluetoothBloc: mockBluetoothBloc,
+            child: const BluetoothScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('asks to forget the device', (tester) async {
+        await showPairingLost(tester);
+
+        final context = tester.element(find.byType(BluetoothScreen));
+        final l10n = AppLocalizations.of(context)!;
+        expect(
+          find.text(l10n.bluetoothPairingLostPrompt(tPairedDevice.name)),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.bluetoothPairingLostDescription), findsOneWidget);
+      });
+
+      testWidgets('forgets the device when confirmed', (tester) async {
+        await showPairingLost(tester);
+
+        await tester.tap(find.byKey(const Key('forget_device_confirm_button')));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockBluetoothBloc.add(const ForgetDeviceEvent(tPairedDevice)),
+        ).called(1);
+      });
+
+      testWidgets('keeps the device when cancelled', (tester) async {
+        await showPairingLost(tester);
+
+        await tester.tap(find.byKey(const Key('forget_device_cancel_button')));
+        await tester.pumpAndSettle();
+
+        verifyNever(
+          () => mockBluetoothBloc.add(const ForgetDeviceEvent(tPairedDevice)),
+        );
+      });
+    });
+
     testWidgets(
       'shows snackbar on connectionFailed error without device name',
       (WidgetTester tester) async {
@@ -266,33 +331,90 @@ void main() {
       expect(find.text(expectedMsg), findsOneWidget);
     });
 
-    testWidgets('shows snackbar on unknown error', (WidgetTester tester) async {
-      const initial = BluetoothState(isBluetoothOn: true);
-      const withError = BluetoothState(
-        isBluetoothOn: true,
-        error: BluetoothFailure(type: BluetoothErrorType.unknown),
-      );
+    final newFailureCases =
+        <
+          ({
+            String label,
+            BluetoothFailure failure,
+            String Function(AppLocalizations l10n) message,
+          })
+        >[
+          (
+            label: 'disconnectFailed',
+            failure: const BluetoothFailure(
+              type: BluetoothErrorType.disconnectFailed,
+              data: {'deviceName': 'Headphones Pro'},
+            ),
+            message: (l10n) =>
+                l10n.bluetoothDisconnectFailedWithName('Headphones Pro'),
+          ),
+          (
+            label: 'forgetFailed',
+            failure: const BluetoothFailure(
+              type: BluetoothErrorType.forgetFailed,
+              data: {'deviceName': 'Headphones Pro'},
+            ),
+            message: (l10n) =>
+                l10n.bluetoothForgetFailedWithName('Headphones Pro'),
+          ),
+          (
+            label: 'powerToggleFailed (turning on)',
+            failure: const BluetoothFailure(
+              type: BluetoothErrorType.powerToggleFailed,
+              data: {'isOn': true},
+            ),
+            message: (l10n) => l10n.bluetoothTurnOnFailed,
+          ),
+          (
+            label: 'powerToggleFailed (turning off)',
+            failure: const BluetoothFailure(
+              type: BluetoothErrorType.powerToggleFailed,
+              data: {'isOn': false},
+            ),
+            message: (l10n) => l10n.bluetoothTurnOffFailed,
+          ),
+          (
+            label: 'discoverableFailed',
+            failure: const BluetoothFailure(
+              type: BluetoothErrorType.discoverableFailed,
+            ),
+            message: (l10n) => l10n.bluetoothVisibilityFailed,
+          ),
+          (
+            label: 'renameFailed',
+            failure: const BluetoothFailure(
+              type: BluetoothErrorType.renameFailed,
+            ),
+            message: (l10n) => l10n.bluetoothRenameFailed,
+          ),
+        ];
 
-      whenListen(
-        mockBluetoothBloc,
-        Stream.fromIterable([withError]),
-        initialState: initial,
-      );
+    for (final c in newFailureCases) {
+      testWidgets('shows snackbar on ${c.label} error', (
+        WidgetTester tester,
+      ) async {
+        whenListen(
+          mockBluetoothBloc,
+          Stream.fromIterable([
+            BluetoothState(isBluetoothOn: true, error: c.failure),
+          ]),
+          initialState: const BluetoothState(isBluetoothOn: true),
+        );
 
-      await tester.pumpWidget(
-        createBluetoothTestWidget(
-          bluetoothBloc: mockBluetoothBloc,
-          child: const BluetoothScreen(),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpWidget(
+          createBluetoothTestWidget(
+            bluetoothBloc: mockBluetoothBloc,
+            child: const BluetoothScreen(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
 
-      final context = tester.element(find.byType(BluetoothScreen));
-      final l10n = AppLocalizations.of(context)!;
-      final expectedMsg = l10n.unknownError;
+        final context = tester.element(find.byType(BluetoothScreen));
+        final l10n = AppLocalizations.of(context)!;
 
-      expect(find.text(expectedMsg), findsOneWidget);
-    });
+        expect(find.text(c.message(l10n)), findsOneWidget);
+      });
+    }
   });
 }

@@ -9,20 +9,17 @@ import 'package:mechanix_settings/features/bluetooth/blocs/bluetooth_bloc.dart';
 import 'package:mechanix_settings/features/bluetooth/data/models/bluetooth_device.dart';
 import 'package:mechanix_settings/features/bluetooth/presentation/screens/about_device_screen.dart';
 import 'package:mechanix_settings/features/bluetooth/presentation/screens/bluetooth_device_detail.dart';
+import 'package:mechanix_settings/features/bluetooth/presentation/widgets/bluetooth_adapter_tile.dart';
 import 'package:mechanix_settings/features/bluetooth/presentation/widgets/bluetooth_connected_device_tile.dart';
 import 'package:mechanix_settings/features/bluetooth/presentation/widgets/bluetooth_device_list_item.dart';
+import 'package:mechanix_settings/features/bluetooth/presentation/widgets/bluetooth_power_tile.dart';
 
 import 'package:mechanix_settings/l10n/app_localizations.dart';
 import 'package:widgets/widgets.dart';
 
-class BluetoothBody extends StatefulWidget {
+class BluetoothBody extends StatelessWidget {
   const BluetoothBody({super.key});
 
-  @override
-  State<BluetoothBody> createState() => _BluetoothBodyState();
-}
-
-class _BluetoothBodyState extends State<BluetoothBody> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -39,36 +36,14 @@ class _BluetoothBodyState extends State<BluetoothBody> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Bluetooth Toggle
-                BlocSelector<BluetoothBloc, BluetoothState, bool>(
-                  selector: (state) => state.isBluetoothOn,
-                  builder: (context, isBluetoothOn) {
-                    return MechanixListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        vertical: 18,
-                        horizontal: 24,
-                      ),
-                      label: Text(
-                        l10n.bluetooth,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      trailingWidgets: [
-                        MechanixSwitch(
-                          value: isBluetoothOn,
-                          onChanged: (value) {
-                            context.read<BluetoothBloc>().add(
-                              ToggleBluetoothPower(value),
-                            );
-                          },
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                const BluetoothPowerTile(),
+
+                // Adapter choice, when there are two or more
+                const BluetoothAdapterTile(),
 
                 // About Device
                 BlocSelector<BluetoothBloc, BluetoothState, (String, bool)>(
-                  selector: (state) =>
-                      (state.localDeviceName, state.isBluetoothOn),
+                  selector: (state) => (state.localDeviceName, state.isKnownOn),
                   builder: (context, selectedValues) {
                     final deviceName = selectedValues.$1;
                     final isBluetoothOn = selectedValues.$2;
@@ -77,39 +52,45 @@ class _BluetoothBodyState extends State<BluetoothBody> {
                       return const SizedBox.shrink();
                     }
 
-                    return MechanixListTile(
-                      key: const ValueKey('about_device_tile'),
-                      contentPadding: const EdgeInsets.only(
-                        left: 24,
-                        right: 8,
-                        top: 4,
-                        bottom: 4,
-                      ),
-                      label: Text(
-                        l10n.aboutDevice,
-                        style: theme.textTheme.titleLarge!.copyWith(
-                          color: theme.colorScheme.onSecondaryFixed,
-                        ),
-                      ),
+                    // The tile's own onTap does not cover its trailing widgets, such as
+                    // the device name.
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => _navigateToAboutDevice(context),
-                      trailingWidgets: [
-                        Text(
-                          deviceName,
+                      child: MechanixListTile(
+                        key: const ValueKey('about_device_tile'),
+                        contentPadding: const EdgeInsets.only(
+                          left: 24,
+                          right: 8,
+                          top: 4,
+                          bottom: 4,
+                        ),
+                        label: Text(
+                          l10n.aboutDevice,
                           style: theme.textTheme.titleLarge!.copyWith(
-                            color: theme.colorScheme.onPrimaryFixed,
+                            color: theme.colorScheme.onSecondaryFixed,
                           ),
                         ),
-                        MechanixIconButton.standard(
-                          key: const ValueKey('about_device_button'),
-                          type: IconButtonType.rounded,
-                          icon: ImageIcon(
-                            const AssetImage(SettingIcons.caretRight),
-                            color: theme.colorScheme.onSurface,
-                            size: 20,
+                        onTap: () => _navigateToAboutDevice(context),
+                        trailingWidgets: [
+                          Text(
+                            deviceName,
+                            style: theme.textTheme.titleLarge!.copyWith(
+                              color: theme.colorScheme.onPrimaryFixed,
+                            ),
                           ),
-                          onPressed: () => _navigateToAboutDevice(context),
-                        ),
-                      ],
+                          MechanixIconButton.standard(
+                            key: const ValueKey('about_device_button'),
+                            type: IconButtonType.rounded,
+                            icon: ImageIcon(
+                              const AssetImage(SettingIcons.caretRight),
+                              color: theme.colorScheme.onSurface,
+                              size: 20,
+                            ),
+                            onPressed: () => _navigateToAboutDevice(context),
+                          ),
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -118,7 +99,7 @@ class _BluetoothBodyState extends State<BluetoothBody> {
 
                 // Connected, My Devices, Other Devices Header
                 BlocSelector<BluetoothBloc, BluetoothState, bool>(
-                  selector: (state) => state.isBluetoothOn,
+                  selector: (state) => state.isKnownOn,
                   builder: (context, isBluetoothOn) {
                     if (!isBluetoothOn) {
                       return const SizedBox.shrink();
@@ -145,7 +126,8 @@ class _BluetoothBodyState extends State<BluetoothBody> {
                                   BluetoothConnectedDeviceTile(
                                     key: ValueKey(device.macAddress),
                                     device: device,
-                                    onTap: () {},
+                                    onTap: () =>
+                                        _navigateToDetails(context, device),
                                     onSettingsTap: () =>
                                         _navigateToDetails(context, device),
                                   ),
@@ -169,10 +151,6 @@ class _BluetoothBodyState extends State<BluetoothBody> {
                           ),
                           builder: (context, myDevices) {
                             final devices = myDevices.items;
-                            final countStr = devices.length.toString().padLeft(
-                              2,
-                              '0',
-                            );
 
                             return MechanixExpandableListTile(
                               key: const ValueKey('my_devices'),
@@ -185,43 +163,9 @@ class _BluetoothBodyState extends State<BluetoothBody> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const MechanixDivider(space: 0),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          l10n.myDevices,
-                                          style: context.textTheme.titleLarge
-                                              ?.copyWith(
-                                                color: context
-                                                    .colorScheme
-                                                    .onSecondaryFixed,
-                                                fontWeight: FontWeight.w400,
-                                              ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Transform.translate(
-                                          offset: const Offset(0, -4),
-                                          child: Text(
-                                            '[$countStr]',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                  color: context
-                                                      .colorScheme
-                                                      .onSecondaryFixed,
-                                                  fontWeight: FontWeight.w400,
-                                                ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  _SectionLabel(
+                                    title: l10n.myDevices,
+                                    count: devices.length,
                                   ),
                                   const MechanixDivider(space: 0),
                                 ],
@@ -258,7 +202,6 @@ class _BluetoothBodyState extends State<BluetoothBody> {
                           ),
                           builder: (context, data) {
                             final (scanning, count) = data;
-                            final countStr = count.toString().padLeft(2, '0');
 
                             return MechanixExpandableListTile(
                               key: const ValueKey('other_devices'),
@@ -270,41 +213,9 @@ class _BluetoothBodyState extends State<BluetoothBody> {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          l10n.otherDevices,
-                                          style: context.textTheme.titleLarge
-                                              ?.copyWith(
-                                                color: context
-                                                    .colorScheme
-                                                    .onSecondaryFixed,
-                                                fontWeight: FontWeight.w400,
-                                              ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Transform.translate(
-                                          offset: const Offset(0, -4),
-                                          child: Text(
-                                            '[$countStr]',
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                                  color: context
-                                                      .colorScheme
-                                                      .onSecondaryFixed,
-                                                  fontWeight: FontWeight.w400,
-                                                ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  _SectionLabel(
+                                    title: l10n.otherDevices,
+                                    count: count,
                                   ),
                                 ],
                               ),
@@ -373,7 +284,7 @@ class _BluetoothBodyState extends State<BluetoothBody> {
                     )
                     .toList(),
               ),
-              state.isBluetoothOn,
+              state.isKnownOn,
             ),
             builder: (context, data) {
               final (discovered, isBluetoothOn) = data;
@@ -407,18 +318,67 @@ class _BluetoothBodyState extends State<BluetoothBody> {
   void _navigateToDetails(BuildContext context, BluetoothDevice device) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => BluetoothDeviceDetailScreen(
-          macAddress: device.macAddress,
-          title: device.name,
+        builder: (_) => BlocProvider.value(
+          value: context.read<BluetoothBloc>(),
+          child: BluetoothDeviceDetailScreen(
+            macAddress: device.macAddress,
+            title: device.name,
+          ),
         ),
       ),
     );
   }
 
   void _navigateToAboutDevice(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const AboutDeviceScreen()));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BlocProvider.value(
+          value: context.read<BluetoothBloc>(),
+          child: const AboutDeviceScreen(),
+        ),
+      ),
+    );
+  }
+}
+
+/// A section title with its device count, e.g. "My devices [02]".
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.title, required this.count});
+
+  final String title;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.colorScheme.onSecondaryFixed;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: context.textTheme.titleLarge?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Transform.translate(
+            offset: const Offset(0, -4),
+            child: Text(
+              '[${count.toString().padLeft(2, '0')}]',
+              style: context.textTheme.bodySmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -1,16 +1,23 @@
 import 'dart:async';
 
+import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mechanix_settings/features/bluetooth/data/repositories/bluetooth_repository.dart';
 import 'package:mechanix_settings/features/bluetooth/blocs/bluetooth_event.dart';
 import 'package:mechanix_settings/features/bluetooth/blocs/bluetooth_state.dart';
+import 'package:mechanix_settings/features/bluetooth/data/models/bluetooth_adapter.dart';
 import 'package:mechanix_settings/features/bluetooth/data/models/bluetooth_device.dart';
+import 'package:mechanix_settings/features/bluetooth/data/models/bluetooth_exceptions.dart';
 
 import '../../../core/utils/app_logger.dart';
 
 export 'bluetooth_event.dart';
 export 'bluetooth_state.dart';
 
+/// Starts with [BluetoothState.isLoading] set and loads only when its owner
+/// adds [LoadBluetooth]: `main.dart` does so when it creates it. Anything else
+/// that creates this bloc must add it too, or its switch stays disabled.
 class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
   final BluetoothRepository _repository;
 
@@ -19,8 +26,19 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
   StreamSubscription? _scanningSub;
   StreamSubscription? _discoverableSub;
   StreamSubscription<List<BluetoothDevice>>? _devicesSub;
+  StreamSubscription<String>? _localNameSub;
+  StreamSubscription<List<BluetoothAdapter>>? _adaptersSub;
 
-  BluetoothBloc(this._repository) : super(const BluetoothState()) {
+  /// Whether the Bluetooth page is open and wants discovery running: set by
+  /// [ScanBluetoothDevices], cleared by [StopBluetoothDiscovery].
+  bool _scanWanted = false;
+
+  /// Whether an adapter switch is under way: the device list still shows
+  /// the old adapter's devices, so taps on them are ignored meanwhile.
+  bool _switchingAdapter = false;
+
+  BluetoothBloc(this._repository)
+    : super(const BluetoothState(isLoading: true)) {
     // User actions.
     on<LoadBluetooth>(_onLoadBluetooth);
     on<ToggleBluetoothPower>(_onToggleBluetoothPower);
@@ -29,15 +47,20 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
     on<ConnectToDeviceEvent>(_onConnectToDevice);
     on<DisconnectFromDeviceEvent>(_onDisconnectFromDevice);
     on<ForgetDeviceEvent>(_onForgetDevice);
-    on<CancelPairingEvent>(_onCancelPairing);
-    on<CompletePairingEvent>(_onCompletePairing);
     on<RenameLocalDeviceEvent>(_onRenameLocalDevice);
+    // One switch at a time, so quick picks end on the last one.
+    on<SelectBluetoothAdapter>(
+      _onSelectBluetoothAdapter,
+      transformer: sequential(),
+    );
 
     // Internal events from repository streams.
     on<BluetoothPowerChanged>(_onPowerChanged);
     on<BluetoothScanningChanged>(_onScanningChanged);
     on<BluetoothDiscoverableChanged>(_onDiscoverableChanged);
     on<BluetoothDevicesUpdated>(_onDevicesChanged);
+    on<BluetoothLocalNameChanged>(_onLocalNameChanged);
+    on<BluetoothAdaptersUpdated>(_onAdaptersUpdated);
     on<StopBluetoothDiscovery>(_onStopBluetoothDiscovery);
   }
 
@@ -47,19 +70,21 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
   /// - Bluetooth power state
   /// - Local adapter name
   /// - Previously paired devices
-  /// - Starts discovery when Bluetooth is enabled
+  ///
+  /// It starts discovery only if the Bluetooth page is already open: the page
+  /// may ask for a scan before loading has found Bluetooth on.
   Future<void> _onLoadBluetooth(
     LoadBluetooth event,
     Emitter<BluetoothState> emit,
   ) async {
     try {
-      await _repository.init();
-
       // Cancel old subscriptions first
       await _powerSub?.cancel();
       await _scanningSub?.cancel();
       await _discoverableSub?.cancel();
       await _devicesSub?.cancel();
+      await _localNameSub?.cancel();
+      await _adaptersSub?.cancel();
 
       // Listen for adapter power changes.
       _powerSub = _repository.powerStream.listen((isOn) {
@@ -91,6 +116,25 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
         }
       });
 
+      // Listen for the adapter's name, which can change outside the app
+      // and is unknown until an adapter appears.
+      _localNameSub = _repository.localNameStream.listen((name) {
+        if (!isClosed) {
+          add(BluetoothLocalNameChanged(name));
+        }
+      });
+
+      // Listen for the adapters to choose from.
+      _adaptersSub = _repository.adaptersStream.listen((adapters) {
+        if (!isClosed) {
+          add(BluetoothAdaptersUpdated(adapters));
+        }
+      });
+
+      // Initialize after subscribing: the repository reports the first
+      // state, including devices BlueZ already knows, while it initializes.
+      await _repository.init();
+
       final isPowered = await _repository.isBluetoothEnabled();
       final localDeviceName = await _repository.getLocalDeviceName();
       final isDiscoverable = isPowered
@@ -103,6 +147,7 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
 
       emit(
         state.copyWith(
+          isLoading: false,
           isBluetoothOn: isPowered,
           localDeviceName: localDeviceName,
           isDiscoverable: isDiscoverable,
@@ -111,32 +156,78 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
       );
 
       if (isPowered) {
-        await _repository.startDiscovery();
+        await _startDiscoveryIfWanted();
       }
     } catch (e, stackTrace) {
       AppLogger.e('Failed to load bluetooth devices: $e', stack: stackTrace);
+      // Show the page anyway, rather than a loader that never ends.
+      emit(state.copyWith(isLoading: false));
     }
   }
 
+  /// Moves the switch at once, so it does not jump back while BlueZ
+  /// applies the change, and moves it back if the change fails.
+  ///
+  /// Turning Bluetooth on here also makes this device discoverable, until
+  /// BlueZ's DiscoverableTimeout (180 s by default) ends it.
   Future<void> _onToggleBluetoothPower(
     ToggleBluetoothPower event,
     Emitter<BluetoothState> emit,
   ) async {
+    emit(state.copyWith(isBluetoothOn: event.isEnabled, error: null));
+
     try {
-      await _repository.togglePower(event.isEnabled);
+      if (await _repository.togglePower(event.isEnabled)) {
+        if (event.isEnabled) await _makeDiscoverable();
+        return;
+      }
     } catch (e, stackTrace) {
       AppLogger.e('Failed to toggle bluetooth: $e', stack: stackTrace);
     }
+
+    emit(
+      state.copyWith(
+        isBluetoothOn: !event.isEnabled,
+        error: BluetoothFailure(
+          type: BluetoothErrorType.powerToggleFailed,
+          data: {'isOn': event.isEnabled},
+        ),
+      ),
+    );
   }
 
+  /// Bluetooth is already on at this point, so a failure is only logged.
+  Future<void> _makeDiscoverable() async {
+    try {
+      await _repository.setDiscoverable(true);
+    } catch (e, stackTrace) {
+      AppLogger.e(
+        'Failed to make bluetooth discoverable: $e',
+        stack: stackTrace,
+      );
+    }
+  }
+
+  /// Moves the switch at once, and moves it back if the change fails.
   Future<void> _onToggleBluetoothDiscoverable(
     ToggleBluetoothDiscoverable event,
     Emitter<BluetoothState> emit,
   ) async {
+    emit(state.copyWith(isDiscoverable: event.isDiscoverable, error: null));
+
     try {
       await _repository.setDiscoverable(event.isDiscoverable);
     } catch (e, stackTrace) {
       AppLogger.e('Failed to toggle discoverable: $e', stack: stackTrace);
+
+      emit(
+        state.copyWith(
+          isDiscoverable: !event.isDiscoverable,
+          error: const BluetoothFailure(
+            type: BluetoothErrorType.discoverableFailed,
+          ),
+        ),
+      );
     }
   }
 
@@ -144,12 +235,14 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
     ScanBluetoothDevices event,
     Emitter<BluetoothState> emit,
   ) async {
+    _scanWanted = true;
+
     try {
       if (!state.isBluetoothOn) {
         return;
       }
 
-      await _repository.startDiscovery();
+      await _startDiscoveryIfWanted();
     } catch (e, stackTrace) {
       AppLogger.e('Failed to start bluetooth discovery: $e', stack: stackTrace);
     }
@@ -157,10 +250,8 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
 
   /// Handles device connection request.
   ///
-  /// For unpaired devices:
-  /// 1. Start pairing
-  /// 2. Wait for pairing completion
-  /// 3. Trigger connection
+  /// Pairs the device first if it is not saved, then connects it.
+  /// BlueZ then reports the connected state through devicesStream.
   ///
   /// The connectingDevices set is used to display the loader in UI.
   Future<void> _onConnectToDevice(
@@ -169,28 +260,66 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
   ) async {
     final macAddress = event.device.macAddress;
 
-    try {
-      if (state.connectingDevices.contains(macAddress)) {
-        return;
-      }
+    if (_switchingAdapter || state.connectingDevices.contains(macAddress)) {
+      return;
+    }
 
-      final isAlreadyConnected = state.pairedDevices.any(
-        (device) => device.macAddress == macAddress && device.isConnected,
-      );
+    final isAlreadyConnected = state.pairedDevices.any(
+      (device) => device.macAddress == macAddress && device.isConnected,
+    );
 
-      if (isAlreadyConnected) {
-        return;
-      }
+    if (isAlreadyConnected) {
+      return;
+    }
 
-      final updatedConnecting = {...state.connectingDevices, macAddress};
+    final updatedConnecting = {...state.connectingDevices, macAddress};
 
-      emit(state.copyWith(connectingDevices: updatedConnecting, error: null));
+    emit(state.copyWith(connectingDevices: updatedConnecting, error: null));
 
-      if (!event.device.isSaved) {
+    if (!event.device.isSaved) {
+      try {
         await _repository.pairDevice(macAddress);
-      }
+      } on BluetoothPairingCancelledException {
+        // The user cancelled or rejected pairing: stop the loader, no error.
+        final updatedConnecting = {...state.connectingDevices}
+          ..remove(macAddress);
 
-      add(CompletePairingEvent(event.device));
+        emit(state.copyWith(connectingDevices: updatedConnecting));
+        return;
+      } catch (e, stackTrace) {
+        AppLogger.e('Failed to pair bluetooth device: $e', stack: stackTrace);
+
+        final updatedConnecting = {...state.connectingDevices}
+          ..remove(macAddress);
+
+        emit(
+          state.copyWith(
+            connectingDevices: updatedConnecting,
+            error: BluetoothFailure(
+              type: BluetoothErrorType.pairingFailed,
+              data: {'deviceName': event.device.name},
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
+    try {
+      await _repository.connectToDevice(macAddress);
+    } on BluetoothKeyMissingException {
+      final updatedConnecting = {...state.connectingDevices}
+        ..remove(macAddress);
+
+      emit(
+        state.copyWith(
+          connectingDevices: updatedConnecting,
+          error: BluetoothFailure(
+            type: BluetoothErrorType.pairingLost,
+            data: {'deviceName': event.device.name, 'macAddress': macAddress},
+          ),
+        ),
+      );
     } catch (e, stackTrace) {
       AppLogger.e(
         'Failed to connect to bluetooth device: $e',
@@ -204,47 +333,7 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
         state.copyWith(
           connectingDevices: updatedConnecting,
           error: BluetoothFailure(
-            type: BluetoothErrorType.pairingFailed,
-            message: e.toString(),
-            data: {'deviceName': event.device.name},
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _onCancelPairing(
-    CancelPairingEvent event,
-    Emitter<BluetoothState> emit,
-  ) async {
-    final updatedConnecting = {...state.connectingDevices}
-      ..remove(event.device.macAddress);
-
-    emit(state.copyWith(connectingDevices: updatedConnecting));
-  }
-
-  /// Completes the connection after pairing.
-  ///
-  /// BlueZ will later emit device property changes through
-  /// devicesStream, which updates the final connected state.
-  Future<void> _onCompletePairing(
-    CompletePairingEvent event,
-    Emitter<BluetoothState> emit,
-  ) async {
-    try {
-      await _repository.connectToDevice(event.device.macAddress);
-    } catch (e, stackTrace) {
-      AppLogger.e('Failed to complete pairing: $e', stack: stackTrace);
-
-      final updatedConnecting = {...state.connectingDevices}
-        ..remove(event.device.macAddress);
-
-      emit(
-        state.copyWith(
-          connectingDevices: updatedConnecting,
-          error: BluetoothFailure(
             type: BluetoothErrorType.connectionFailed,
-            message: e.toString(),
             data: {'deviceName': event.device.name},
           ),
         ),
@@ -256,12 +345,23 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
     DisconnectFromDeviceEvent event,
     Emitter<BluetoothState> emit,
   ) async {
+    _clearError(emit);
+
     try {
       await _repository.disconnectFromDevice(event.device.macAddress);
     } catch (e, stackTrace) {
       AppLogger.e(
         'Failed to disconnect bluetooth device: $e',
         stack: stackTrace,
+      );
+
+      emit(
+        state.copyWith(
+          error: BluetoothFailure(
+            type: BluetoothErrorType.disconnectFailed,
+            data: {'deviceName': event.device.name},
+          ),
+        ),
       );
     }
   }
@@ -270,10 +370,21 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
     ForgetDeviceEvent event,
     Emitter<BluetoothState> emit,
   ) async {
+    _clearError(emit);
+
     try {
       await _repository.forgetDevice(event.device.macAddress);
     } catch (e, stackTrace) {
       AppLogger.e('Failed to forget bluetooth device: $e', stack: stackTrace);
+
+      emit(
+        state.copyWith(
+          error: BluetoothFailure(
+            type: BluetoothErrorType.forgetFailed,
+            data: {'deviceName': event.device.name},
+          ),
+        ),
+      );
     }
   }
 
@@ -281,11 +392,78 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
     RenameLocalDeviceEvent event,
     Emitter<BluetoothState> emit,
   ) async {
+    _clearError(emit);
+
     try {
       await _repository.updateLocalDeviceName(event.name);
       emit(state.copyWith(localDeviceName: event.name));
     } catch (e, stackTrace) {
       AppLogger.e('Failed to rename bluetooth device: $e', stack: stackTrace);
+
+      emit(
+        state.copyWith(
+          error: const BluetoothFailure(type: BluetoothErrorType.renameFailed),
+        ),
+      );
+    }
+  }
+
+  /// The repository then reports the new adapter's state through its
+  /// streams, as for an adapter that is plugged in, and moves a running scan
+  /// to it.
+  ///
+  /// Not while a device pairs or connects: BlueZ would go on with it on the
+  /// adapter left behind, out of the app's sight.
+  Future<void> _onSelectBluetoothAdapter(
+    SelectBluetoothAdapter event,
+    Emitter<BluetoothState> emit,
+  ) async {
+    if (state.connectingDevices.isNotEmpty) {
+      AppLogger.i('Not switching bluetooth adapter while a device connects');
+      return;
+    }
+
+    _clearError(emit);
+    _switchingAdapter = true;
+
+    try {
+      await _repository.useAdapter(event.address);
+    } catch (e, stackTrace) {
+      AppLogger.e('Failed to switch bluetooth adapter: $e', stack: stackTrace);
+
+      emit(
+        state.copyWith(
+          error: const BluetoothFailure(
+            type: BluetoothErrorType.adapterSwitchFailed,
+          ),
+        ),
+      );
+    } finally {
+      _switchingAdapter = false;
+    }
+  }
+
+  /// A device that was connecting belongs to the adapter left behind, so
+  /// its loader goes when another adapter takes over.
+  void _onAdaptersUpdated(
+    BluetoothAdaptersUpdated event,
+    Emitter<BluetoothState> emit,
+  ) {
+    String? inUse(List<BluetoothAdapter> adapters) =>
+        adapters.firstWhereOrNull((adapter) => adapter.isInUse)?.address;
+    final switched = inUse(event.adapters) != inUse(state.adapters);
+
+    emit(
+      state.copyWith(
+        adapters: event.adapters,
+        connectingDevices: switched ? {} : null,
+      ),
+    );
+  }
+
+  void _clearError(Emitter<BluetoothState> emit) {
+    if (state.error != null) {
+      emit(state.copyWith(error: null));
     }
   }
 
@@ -296,8 +474,7 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
   // - Clears discoverable state and device lists.
   //
   // When Bluetooth is enabled again:
-  // - Refreshes the paired devices.
-  // - Automatically restarts Bluetooth discovery.
+  // - Restarts Bluetooth discovery, if the Bluetooth page is open.
   Future<void> _onPowerChanged(
     BluetoothPowerChanged event,
     Emitter emit,
@@ -312,20 +489,16 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
           pairedDevices: [],
           discoveredDevices: [],
           connectingDevices: {},
-          connectedDeviceName: null,
         ),
       );
 
       return;
     }
 
-    // Bluetooth has been powered on again.
+    // Bluetooth has been powered on again. The repository sends the
+    // device list itself, through devicesStream.
     try {
-      final pairedDevices = await _repository.getPairedDevices();
-
-      emit(state.copyWith(isBluetoothOn: true, pairedDevices: pairedDevices));
-
-      await _repository.startDiscovery();
+      await _startDiscoveryIfWanted();
     } catch (e, stackTrace) {
       AppLogger.e(
         'Failed to restart Bluetooth discovery after power on: $e',
@@ -339,6 +512,13 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
     Emitter<BluetoothState> emit,
   ) {
     emit(state.copyWith(isDiscoverable: event.isDiscoverable));
+  }
+
+  void _onLocalNameChanged(
+    BluetoothLocalNameChanged event,
+    Emitter<BluetoothState> emit,
+  ) {
+    emit(state.copyWith(localDeviceName: event.name));
   }
 
   // Updates scanning indicator shown in the UI.
@@ -360,24 +540,10 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
     BluetoothDevicesUpdated event,
     Emitter<BluetoothState> emit,
   ) {
-    final paired = event.devices.where((device) => device.isSaved).map((
-      device,
-    ) {
-      final connected = device.isConnected;
-
-      return device.copyWith(
-        isConnecting:
-            state.connectingDevices.contains(device.macAddress) && !connected,
-      );
-    }).toList();
-
-    final discovered = event.devices.where((device) => !device.isSaved).map((
-      device,
-    ) {
-      return device.copyWith(
-        isConnecting: state.connectingDevices.contains(device.macAddress),
-      );
-    }).toList();
+    final paired = event.devices.where((device) => device.isSaved).toList();
+    final discovered = event.devices
+        .where((device) => !device.isSaved)
+        .toList();
 
     final connectedMacs = paired
         .where((device) => device.isConnected)
@@ -387,20 +553,10 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
     final updatedConnecting = {...state.connectingDevices}
       ..removeWhere(connectedMacs.contains);
 
-    String? connectedName;
-
-    for (final device in paired) {
-      if (device.isConnected) {
-        connectedName = device.name;
-        break;
-      }
-    }
-
     emit(
       state.copyWith(
         pairedDevices: paired,
         discoveredDevices: discovered,
-        connectedDeviceName: connectedName,
         connectingDevices: updatedConnecting,
       ),
     );
@@ -410,6 +566,8 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
     StopBluetoothDiscovery event,
     Emitter<BluetoothState> emit,
   ) async {
+    _scanWanted = false;
+
     try {
       await _repository.stopDiscovery();
     } catch (e, stackTrace) {
@@ -417,13 +575,32 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
     }
   }
 
-  /// Releases stream subscriptions, timers, and Bluetooth resources.
+  /// Starts discovery if the Bluetooth page is open.
+  ///
+  /// Events of different types run at the same time, so the page can close
+  /// while BlueZ is still starting discovery, and its stop can arrive first.
+  /// Checking again afterwards stops the scan that nothing wants any more.
+  Future<void> _startDiscoveryIfWanted() async {
+    if (!_scanWanted) {
+      return;
+    }
+
+    await _repository.startDiscovery();
+
+    if (!_scanWanted) {
+      await _repository.stopDiscovery();
+    }
+  }
+
+  /// Releases stream subscriptions and Bluetooth resources.
   @override
   Future<void> close() async {
     await _powerSub?.cancel();
     await _scanningSub?.cancel();
     await _discoverableSub?.cancel();
     await _devicesSub?.cancel();
+    await _localNameSub?.cancel();
+    await _adaptersSub?.cancel();
 
     await _repository.close();
 

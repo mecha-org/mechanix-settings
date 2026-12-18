@@ -216,6 +216,26 @@
   "disonnected": "Disconnected",
   "disconnect": "Disconnect",
   "forgetDevice": "Forget Device",
+  "forgetDevicePrompt": "Forget “{name}”?",
+  "@forgetDevicePrompt": {
+    "description": "Title of the confirmation shown before forgetting a Bluetooth device",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "forgetDeviceDescription": "This device will be removed from your saved Bluetooth devices.",
+  "bluetoothPairingLostPrompt": "“{name}” forgot this pairing",
+  "@bluetoothPairingLostPrompt": {
+    "description": "Title shown when connecting fails because the other device no longer has the pairing",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bluetoothPairingLostDescription": "To connect again, forget it here too, then pair the two devices again.",
   "connectionRequest": "Connection request",
   "enterCodeToConnect": "Enter code to connect to",
   "aboutDevice": "About Device",
@@ -247,10 +267,16 @@
   "cometType": "comet",
   "speakerType": "Speaker",
   "unknownType": "Unknown",
-  "car": "Car",
   "headphones": "Headphones",
   "computer": "Computer",
   "tv": "TV",
+  "keyboardType": "Keyboard",
+  "mouseType": "Mouse",
+  "gamepadType": "Gamepad",
+  "penType": "Pen",
+  "cameraType": "Camera",
+  "printerType": "Printer",
+  "macAddress": "MAC address",
   "cancel": "Cancel",
   "pair": "Pair",
   "fieldRequired": "This field is required",
@@ -295,6 +321,107 @@
       }
     }
   },
+  "bluetoothDisconnectFailedWithName": "Failed to disconnect from {deviceName}",
+  "@bluetoothDisconnectFailedWithName": {
+    "placeholders": {
+      "deviceName": {
+        "type": "String"
+      }
+    }
+  },
+  "bluetoothForgetFailedWithName": "Failed to forget {deviceName}",
+  "@bluetoothForgetFailedWithName": {
+    "placeholders": {
+      "deviceName": {
+        "type": "String"
+      }
+    }
+  },
+  "bluetoothTurnOnFailed": "Failed to turn on Bluetooth",
+  "bluetoothTurnOffFailed": "Failed to turn off Bluetooth",
+  "bluetoothVisibilityFailed": "Failed to change Bluetooth visibility",
+  "bluetoothRenameFailed": "Failed to rename this device",
+  "bluetoothAdapter": "Adapter",
+  "bluetoothAdapterSwitchFailed": "Failed to switch Bluetooth adapter",
+  "bluetoothAdapterBusy": "Wait for {deviceName} to finish connecting",
+  "@bluetoothAdapterBusy": {
+    "placeholders": {
+      "deviceName": {
+        "type": "String"
+      }
+    }
+  },
+  "bluetoothSendTitle": "Send via Bluetooth",
+  "bluetoothSendChooseAdapter": "Choose an adapter to send from",
+  "bluetoothSendChooseDevice": "Choose a device to send {count, plural, =1{1 file} other{{count} files}} to",
+  "@bluetoothSendChooseDevice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bluetoothSendTurnOn": "Turn on Bluetooth to send files",
+  "bluetoothSendNoFiles": "There are no files to send",
+  "bluetoothSendingTo": "Sending to {deviceName}",
+  "@bluetoothSendingTo": {
+    "placeholders": {
+      "deviceName": {
+        "type": "String"
+      }
+    }
+  },
+  "bluetoothSendFileOf": "File {current} of {total}",
+  "@bluetoothSendFileOf": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "bluetoothSendSent": "Sent {sent} of {total} to {deviceName}",
+  "@bluetoothSendSent": {
+    "placeholders": {
+      "sent": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "deviceName": {
+        "type": "String"
+      }
+    }
+  },
+  "bluetoothSendConnectFailed": "Couldn't connect to {deviceName}",
+  "@bluetoothSendConnectFailed": {
+    "placeholders": {
+      "deviceName": {
+        "type": "String"
+      }
+    }
+  },
+  "bluetoothSendServiceStopped": "{fileName} wasn't sent: the Bluetooth service stopped",
+  "@bluetoothSendServiceStopped": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "bluetoothSendFileFailed": "{fileName} wasn't sent: it was declined or the connection was lost",
+  "@bluetoothSendFileFailed": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "done": "Done",
+  "retry": "Retry",
   "deviceNameLimit": "Device name cannot exceed 30 characters",
   "unknownError": "An unknown error occurred",
   "autoTime": "Auto time",
@@ -578,14 +705,14 @@
   },
   "failedToUpdateHostname": "Failed to update hostname.",
   "brightness": "Brightness",
-  "autoBrightness": "Auto brightness",
-  "screenOffTime": "Screen off time",
-  "displaySettings": "Settings / Display",
-  "screenOffTenSeconds": "10 s",
-  "screenOffThirtySeconds": "30 s",
-  "screenOffOneMinute": "1 m",
-  "screenOffTwoMinutes": "2 m",
-  "screenOffFiveMinutes": "5 m",
+  "autoBrightness": "Auto Brightness",
+  "screenOffTime": "Screen Off Time",
+  "displaySettings": "Display",
+  "screenOffTenSeconds": "10 seconds",
+  "screenOffThirtySeconds": "30 seconds",
+  "screenOffOneMinute": "1 minute",
+  "screenOffTwoMinutes": "2 minutes",
+  "screenOffFiveMinutes": "5 minutes",
   "screenOffNever": "Never",
   "failedToGetDisplaySettings": "Failed to retrieve display settings.",
   "failedToUpdateBrightness": "Failed to update brightness.",

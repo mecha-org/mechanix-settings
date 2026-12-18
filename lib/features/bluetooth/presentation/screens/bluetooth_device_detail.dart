@@ -7,6 +7,7 @@ import 'package:mechanix_settings/core/constants/icons.dart';
 import 'package:mechanix_settings/features/bluetooth/blocs/bluetooth_bloc.dart';
 import 'package:mechanix_settings/features/bluetooth/data/models/bluetooth_device.dart';
 import 'package:mechanix_settings/features/bluetooth/data/models/enums.dart';
+import 'package:mechanix_settings/features/bluetooth/presentation/widgets/forget_device_bottom_sheet.dart';
 import 'package:mechanix_settings/l10n/app_localizations.dart';
 import 'package:widgets/widgets.dart';
 
@@ -40,8 +41,23 @@ class BluetoothDeviceDetailScreen extends StatelessWidget {
       case BluetoothDeviceType.tv:
         return l10n.tv;
 
-      case BluetoothDeviceType.car:
-        return l10n.car;
+      case BluetoothDeviceType.keyboard:
+        return l10n.keyboardType;
+
+      case BluetoothDeviceType.mouse:
+        return l10n.mouseType;
+
+      case BluetoothDeviceType.gamepad:
+        return l10n.gamepadType;
+
+      case BluetoothDeviceType.pen:
+        return l10n.penType;
+
+      case BluetoothDeviceType.camera:
+        return l10n.cameraType;
+
+      case BluetoothDeviceType.printer:
+        return l10n.printerType;
     }
   }
 
@@ -59,15 +75,33 @@ class BluetoothDeviceDetailScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    return BlocSelector<BluetoothBloc, BluetoothState, BluetoothDevice?>(
-      selector: (state) => _selectDevice(state),
-      builder: (context, device) {
+    return BlocConsumer<BluetoothBloc, BluetoothState>(
+      // The device can leave the list while this screen is open, e.g. when
+      // Bluetooth is turned off from quick settings: close anything on top,
+      // like the forget sheet, and go back. Skip it if this screen is
+      // already closing, as after Forget.
+      listenWhen: (previous, current) =>
+          _selectDevice(previous) != null && _selectDevice(current) == null,
+      listener: (context, _) {
+        final route = ModalRoute.of(context);
+        if (route == null || !route.isActive) return;
+
+        Navigator.of(context)
+          ..popUntil((r) => r == route)
+          ..pop();
+      },
+      buildWhen: (previous, current) =>
+          _selectDevice(previous) != _selectDevice(current),
+      builder: (context, state) {
+        final device = _selectDevice(state);
         if (device == null) {
           return Scaffold(
             backgroundColor: theme.colorScheme.surfaceContainerLowest,
             body: const SizedBox.shrink(),
           );
         }
+
+        final batteryPercentage = device.displayBatteryPercentage;
 
         return Scaffold(
           backgroundColor: theme.colorScheme.surfaceContainerLowest,
@@ -130,7 +164,13 @@ class BluetoothDeviceDetailScreen extends StatelessWidget {
                   size: 24,
                   color: theme.colorScheme.error,
                 ),
-                onPressed: () {
+                onPressed: () async {
+                  final confirmed = await showForgetDeviceBottomSheet(
+                    context: context,
+                    deviceName: device.name.isNotEmpty ? device.name : title,
+                  );
+                  if (!confirmed || !context.mounted) return;
+
                   context.read<BluetoothBloc>().add(ForgetDeviceEvent(device));
                   Navigator.pop(context);
                 },
@@ -191,6 +231,42 @@ class BluetoothDeviceDetailScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+
+                  // Battery level (only when reported by an accessory)
+                  if (device.isConnected && batteryPercentage != null)
+                    MechanixListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 18,
+                        horizontal: 24,
+                      ),
+                      labelText: l10n.battery,
+                      trailingWidgets: [
+                        Text(
+                          l10n.batteryPercentage(batteryPercentage),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                  // Hardware address, to tell apart devices with the same name
+                  if (device.macAddress.isNotEmpty)
+                    MechanixListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 18,
+                        horizontal: 24,
+                      ),
+                      labelText: l10n.macAddress,
+                      trailingWidgets: [
+                        Text(
+                          device.macAddress,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
